@@ -1,0 +1,4 @@
+{
+  "写作模式": { "brainstorming": true, "docx": true, "caveman": false },
+  "极简模式": { "caveman": true, "i-have-adhd": true }
+}
