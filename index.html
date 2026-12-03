@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>插件启停台</title>
+<style>
+  :root {
+    --bg: #0f1218; --panel: #171c26; --panel2: #1d2432; --line: #2a3244;
+    --text: #e6eaf2; --muted: #8a94a8; --accent: #4f8cff; --ok: #34c07c; --off: #5a6478;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: "Segoe UI", "Microsoft YaHei", sans-serif; padding: 28px 20px 60px; }
+  .wrap { max-width: 980px; margin: 0 auto; }
+  header { display: flex; align-items: baseline; gap: 14px; margin-bottom: 6px; }
+  h1 { font-size: 22px; letter-spacing: 1px; }
+  .sub { color: var(--muted); font-size: 13px; }
+  .spacer { flex: 1; }
+  button.btn { background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 7px 14px; cursor: pointer; font-size: 13px; }
+  button.btn:hover { border-color: var(--accent); }
+  button.btn.primary { background: linear-gradient(180deg, #23407a, #1b3057); border: 1px solid #35548c; }
+  button.btn:disabled { opacity: .45; cursor: wait; }
+  .presets { display: flex; gap: 10px; flex-wrap: wrap; margin: 16px 0 8px; }
+  h2 { font-size: 15px; color: var(--muted); margin: 26px 0 10px; font-weight: 600; letter-spacing: 1px; }
+  h2 .tag { display: inline-block; background: var(--panel2); border: 1px solid var(--line); border-radius: 6px; padding: 1px 8px; margin-left: 8px; font-size: 11px; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); gap: 10px; }
+  @media (max-width: 520px) { .cards { grid-template-columns: 1fr; } }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; display: flex; gap: 14px; align-items: flex-start; }
+  .card.disabled-card { opacity: .55; }
+  .card .info { flex: 1; min-width: 0; }
+  .card .title { font-size: 15px; font-weight: 600; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .card .title .en { color: var(--muted); font-size: 12px; font-weight: 400; font-family: Consolas, monospace; }
+  .card .desc { color: var(--muted); font-size: 13px; margin-top: 5px; line-height: 1.55; }
+  .card .meta { margin-top: 8px; display: flex; gap: 8px; flex-wrap: wrap; }
+  .badge { font-size: 11px; padding: 2px 8px; border-radius: 20px; border: 1px solid var(--line); color: var(--muted); background: var(--panel2); }
+  .badge.on { color: var(--ok); border-color: #2c5b45; }
+  .badge.off { color: var(--off); }
+  .switch { position: relative; width: 46px; height: 25px; flex: none; margin-top: 2px; }
+  .switch input { opacity: 0; width: 0; height: 0; }
+  .slider { position: absolute; inset: 0; background: #39415a; border-radius: 25px; cursor: pointer; transition: .18s; }
+  .slider:before { content: ""; position: absolute; height: 19px; width: 19px; left: 3px; top: 3px; background: #cfd6e4; border-radius: 50%; transition: .18s; }
+  input:checked + .slider { background: var(--accent); }
+  input:checked + .slider:before { transform: translateX(21px); }
+  .market-form { display: grid; grid-template-columns: 1fr 1.4fr auto auto; gap: 8px; margin: 10px 0 14px; }
+  @media (max-width: 760px) { .market-form { grid-template-columns: 1fr; } }
+  .market-form input { background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; color: var(--text); padding: 7px 10px; font-size: 13px; font-family: Consolas, monospace; }
+  .market-form input:focus { outline: none; border-color: var(--accent); }
+  .note { background: var(--panel); border: 1px dashed var(--line); border-radius: 12px; padding: 14px 16px; margin-top: 30px; color: var(--muted); font-size: 13px; line-height: 1.8; }
+  .note code { background: var(--panel2); padding: 1px 6px; border-radius: 5px; font-family: Consolas, monospace; font-size: 12px; color: #9fc1ff; }
+  .toast { position: fixed; right: 20px; bottom: 20px; background: var(--panel2); border: 1px solid var(--line); color: var(--text); border-radius: 10px; padding: 10px 16px; font-size: 13px; opacity: 0; transition: .25s; pointer-events: none; max-width: 460px; z-index: 9; }
+  .toast.show { opacity: 1; }
+  .toast.err { border-color: #7a3540; color: #ff9aa5; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>插件启停台</h1>
+    <span class="sub" id="port-info"></span>
+    <div class="spacer"></div>
+    <button class="btn" onclick="load()">刷新</button>
+  </header>
+  <div class="sub">AI 共用技能（ZCode / WorkBuddy 等）· 分类管理 · 一键安装 · 官方插件启停 · 改动对新会话生效</div>
+
+  <div class="presets" id="presets"></div>
+  <div id="skill-sections"></div>
+  <h2>官方插件（zcode-plugins-official）</h2>
+  <div class="cards" id="plugins"></div>
+
+  <h2>技能市场 <span class="tag">从 GitHub 一键安装</span></h2>
+  <div class="market-form">
+    <input id="f-repo" placeholder="owner/repo，如 anthropics/skills">
+    <input id="f-path" placeholder="仓库内技能目录，如 skills/frontend-design">
+    <input id="f-name" placeholder="技能名(可选)" style="max-width:140px">
+    <button class="btn primary" onclick="customInstall()">安装</button>
+  </div>
+  <div class="cards" id="market"></div>
+
+  <div class="note">
+    <b>让其他 AI（如 WorkBuddy）接入：</b> 接口自描述文档 <code>GET /api/schema</code>；读状态 <code>GET /api/state</code>；
+    精选目录 <code>GET /api/catalog</code>；安装 <code>POST /api/skill/install</code>（body: <code>{"repo":"owner/repo","subpath":"skills/xxx"}</code> 或 <code>{"catalog_name":"mermaid"}</code>）；
+    启停技能 <code>POST /api/skill/toggle</code>；启停插件 <code>POST /api/plugin/toggle</code>；预设 <code>POST /api/preset</code>。
+    命令行等价：<code>python app.py list|catalog|on|off|preset|install &lt;...&gt;</code><br>
+    <b>机制：</b> 插件启停写入 <code>~/.zcode/cli/config.json</code>（自动备份 .bak）；技能启停 = 在 <code>~/.agents/skills/</code> 与 <code>.disabled/</code> 停靠区之间移动目录；
+    安装 = 从 GitHub API 拉取技能目录写入 <code>~/.agents/skills/</code>（失败自动清理；上限 400 文件 / 30MB）。
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+<script>
+const $ = (id) => document.getElementById(id);
+let toastTimer = null;
+function toast(msg, err) {
+  const t = $("toast");
+  t.textContent = msg;
+  t.className = "toast show" + (err ? " err" : "");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.className = "toast", 3200);
+}
+async function api(path, body) {
+  const opt = body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {};
+  const r = await fetch(path, opt);
+  const data = await r.json();
+  if (!r.ok || data.ok === false) throw new Error(data.error || ("HTTP " + r.status));
+  return data;
+}
+function esc(s) { return String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+function badge(enabled) {
+  return `<span class="badge ${enabled ? "on" : "off"}">${enabled ? "已启用" : "已停用"}</span>`;
+}
+function skillCard(s) {
+  const badges = badge(s.enabled) + (s.source ? `<span class="badge">GitHub: ${esc(s.source)}</span>` : "");
+  return `
+  <div class="card ${s.enabled ? "" : "disabled-card"}">
+    <div class="info">
+      <div class="title">${esc(s.display_name)} <span class="en">${esc(s.name)}</span></div>
+      <div class="desc">${esc(s.description)}</div>
+      <div class="meta">${badges}</div>
+    </div>
+    <label class="switch">
+      <input type="checkbox" ${s.enabled ? "checked" : ""} onchange='return handle(this, {api:"/api/skill/toggle", body:(v)=>({name:${JSON.stringify(s.name)}, enabled:v})})'>
+      <span class="slider"></span>
+    </label>
+  </div>`;
+}
+function pluginCard(p) {
+  return `
+  <div class="card ${p.enabled ? "" : "disabled-card"}">
+    <div class="info">
+      <div class="title">${esc(p.name)} <span class="en">v${esc(p.version)}</span></div>
+      <div class="desc">${esc(p.description) || esc(p.id)}</div>
+      <div class="meta">${badge(p.enabled)}<span class="badge">${esc(p.marketplace)}</span></div>
+    </div>
+    <label class="switch">
+      <input type="checkbox" ${p.enabled ? "checked" : ""} onchange='return handle(this, {api:"/api/plugin/toggle", body:(v)=>({id:${JSON.stringify(p.id)}, enabled:v})})'>
+      <span class="slider"></span>
+    </label>
+  </div>`;
+}
+async function handle(checkbox, payload) {
+  checkbox.disabled = true;
+  try {
+    const r = await api(payload.api, payload.body(checkbox.checked));
+    toast(r.note || "完成");
+    await load();
+  } catch (e) {
+    toast("失败: " + e.message, true);
+    checkbox.checked = !checkbox.checked;
+  } finally {
+    checkbox.disabled = false;
+  }
+}
+async function load() {
+  try {
+    const st = await api("/api/state");
+    $("port-info").textContent = "v" + (st.version || "") + " · 127.0.0.1";
+    $("presets").innerHTML = "";
+    (st.presets || []).forEach((name) => {
+      const b = document.createElement("button");
+      b.className = "btn primary";
+      b.textContent = "⚡ " + name;
+      b.onclick = async () => {
+        try { const r = await api("/api/preset", { name }); toast(r.note || "预设已应用"); await load(); }
+        catch (e) { toast("失败: " + e.message, true); }
+      };
+      $("presets").appendChild(b);
+    });
+    // 技能按分类分组
+    const cats = st.categories || {};
+    const groups = {};
+    (st.skills || []).forEach((s) => {
+      const key = s.category || "__other__";
+      (groups[key] = groups[key] || []).push(s);
+    });
+    let html = "";
+    const ordered = Object.keys(cats).concat("__other__");
+    ordered.forEach((key) => {
+      if (!groups[key]) return;
+      const label = key === "__other__" ? "未分类" : cats[key];
+      html += `<h2>${esc(label)} <span class="tag">${groups[key].length} 个技能 · ~/.agents/skills 共用</span></h2>`;
+      html += `<div class="cards">${groups[key].map(skillCard).join("")}</div>`;
+    });
+    $("skill-sections").innerHTML = html;
+    // 官方插件
+    $("plugins").innerHTML = (st.plugins || []).map(pluginCard).join("");
+    // 技能市场
+    const ct = await api("/api/catalog");
+    $("market").innerHTML = (ct.catalog || []).map((c) => {
+      const installed = c.installed;
+      return `
+      <div class="card">
+        <div class="info">
+          <div class="title">${esc(c.display_name || c.name)} <span class="en">${esc(c.name)}</span></div>
+          <div class="desc">${esc(c.desc || "")}</div>
+          <div class="meta">
+            <span class="badge">${esc(c.category_name || "")}</span>
+            <span class="badge">GitHub: ${esc(c.repo || "")}</span>
+            ${installed ? `<span class="badge on">已安装</span>` : `<span class="badge off">未安装</span>`}
+          </div>
+        </div>
+        <div style="flex:none">
+          <button class="btn ${installed ? "" : "primary"}" ${installed ? "disabled" : ""}
+            onclick='installCatalog(this, ${JSON.stringify(c.name)})'>${installed ? "已安装" : "安装"}</button>
+        </div>
+      </div>`;
+    }).join("");
+  } catch (e) {
+    toast("加载失败: " + e.message, true);
+  }
+}
+async function installCatalog(btn, catalogName) {
+  btn.disabled = true;
+  btn.textContent = "安装中…";
+  try {
+    const r = await api("/api/skill/install", { catalog_name: catalogName });
+    toast(`已安装 ${r.name}（${r.files} 个文件）`);
+    await load();
+  } catch (e) {
+    toast("安装失败: " + e.message, true);
+    btn.disabled = false;
+    btn.textContent = "安装";
+  }
+}
+async function customInstall() {
+  const repo = $("f-repo").value.trim();
+  const subpath = $("f-path").value.trim();
+  const name = $("f-name").value.trim() || undefined;
+  if (!repo || !subpath) { toast("请填写 owner/repo 与仓库内技能目录", true); return; }
+  try {
+    const r = await api("/api/skill/install", { repo, subpath, name });
+    toast(`已安装 ${r.name}（${r.files} 个文件，${Math.round(r.bytes / 1024)}KB）`);
+    $("f-repo").value = $("f-path").value = $("f-name").value = "";
+    await load();
+  } catch (e) {
+    toast("安装失败: " + e.message, true);
+  }
+}
+load();
+</script>
+</body>
+</html>
